@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@mirai-gikai/supabase";
 import type { BillInsert } from "../../shared/types";
 import type { DifficultyLevel } from "../../shared/types/bill-contents";
+import { isBillContentEdited } from "../../shared/utils/is-bill-content-edited";
 
 export async function findBillById(id: string) {
   const supabase = createAdminClient();
@@ -101,6 +102,18 @@ export async function upsertBillContent(params: {
   content: string;
 }) {
   const supabase = createAdminClient();
+  const { data: existing, error: findError } = await supabase
+    .from("bill_contents")
+    .select("title, summary, content")
+    .eq("bill_id", params.billId)
+    .eq("difficulty_level", params.difficultyLevel)
+    .maybeSingle();
+  if (findError) {
+    throw new Error(
+      `Failed to fetch bill content (${params.difficultyLevel}): ${findError.message}`
+    );
+  }
+
   const { error } = await supabase.from("bill_contents").upsert(
     {
       bill_id: params.billId,
@@ -108,6 +121,11 @@ export async function upsertBillContent(params: {
       title: params.title,
       summary: params.summary,
       content: params.content,
+      // 人が書き換えた解説は、会議録が出たときの自動の作り直しで上書きしない。
+      // 編集フォームは両方の難易度を送るため、変更がない側の生成元は残す
+      ...(isBillContentEdited(existing, params)
+        ? { generated_from: null }
+        : {}),
       updated_at: new Date().toISOString(),
     },
     {
