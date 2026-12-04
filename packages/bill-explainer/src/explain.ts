@@ -62,6 +62,7 @@ export async function runExplain(
     sessionSlug: options.sessionSlug,
     force: options.force,
     limit: options.limit,
+    difficulties,
   });
 
   const results: ExplainResult[] = [];
@@ -75,7 +76,7 @@ export async function runExplain(
       failures: [],
     };
 
-    for (const difficulty of difficulties) {
+    for (const difficulty of bill.difficulties) {
       try {
         const explanation = await generateBillExplanation({
           bill: {
@@ -85,21 +86,23 @@ export async function runExplain(
             submitterLabel: toSubmitterLabel(bill.submitter),
             committee: bill.committee,
             decisionLabel: toDecisionLabel(bill.status),
-            explanationSource: bill.explanationSource,
+            material: bill.material,
             sessionName: bill.sessionName,
           },
           difficulty,
           generate,
         });
 
-        await upsertBillContent({
+        const saved = await upsertBillContent({
           billId: bill.id,
           difficulty,
           title: explanation.title,
           summary: explanation.summary,
           content: explanation.content,
+          generatedFrom: bill.material.kind,
+          force: options.force,
         });
-        result.generated.push(difficulty);
+        if (saved) result.generated.push(difficulty);
       } catch (error) {
         result.failures.push({
           difficulty,
@@ -108,8 +111,10 @@ export async function runExplain(
       }
     }
 
+    const materialLabel =
+      bill.material.kind === "bill_document" ? "（議案書から）" : "";
     console.log(
-      `${bill.billNumber ?? bill.name}: 生成 ${result.generated.join(",") || "なし"}` +
+      `${bill.billNumber ?? bill.name}${materialLabel}: 生成 ${result.generated.join(",") || "なし"}` +
         (result.failures.length > 0
           ? ` / 失敗 ${result.failures.map((f) => f.difficulty).join(",")}`
           : "")

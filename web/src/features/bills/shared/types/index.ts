@@ -5,7 +5,11 @@ export type Bill = Database["public"]["Tables"]["bills"]["Row"];
 export type BillInsert = Database["public"]["Tables"]["bills"]["Insert"];
 export type BillUpdate = Database["public"]["Tables"]["bills"]["Update"];
 
-export type BillContent = Database["public"]["Tables"]["bill_contents"]["Row"];
+// 解説の生成元（generated_from）は worker の作り直し判定にだけ使い、web では扱わない
+export type BillContent = Omit<
+  Database["public"]["Tables"]["bill_contents"]["Row"],
+  "generated_from"
+>;
 export type BillContentInsert =
   Database["public"]["Tables"]["bill_contents"]["Insert"];
 export type BillContentUpdate =

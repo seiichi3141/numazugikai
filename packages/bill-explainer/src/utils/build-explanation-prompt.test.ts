@@ -13,10 +13,13 @@ const BILL: BillExplanationInput = {
   committee: "民生病院教育",
   decisionLabel: "可決",
   sessionName: "令和8年第13回（6月）定例会",
-  explanationSource:
-    "本議案は、出入国管理及び難民認定法等の一部改正に伴い、多機能端末機等による" +
-    "印鑑登録証明書の交付に関する規定を改めるものです。コンビニのマルチコピー機で" +
-    "使えるカードに、特定在留カードと特定特別永住者証明書を追加します。",
+  material: {
+    kind: "minutes",
+    text:
+      "本議案は、出入国管理及び難民認定法等の一部改正に伴い、多機能端末機等による" +
+      "印鑑登録証明書の交付に関する規定を改めるものです。コンビニのマルチコピー機で" +
+      "使えるカードに、特定在留カードと特定特別永住者証明書を追加します。",
+  },
 };
 
 describe("buildExplanationPrompt: 議案の情報", () => {
@@ -62,6 +65,34 @@ describe("buildExplanationPrompt: 議案の情報", () => {
   });
 });
 
+describe("buildExplanationPrompt: 材料の種類", () => {
+  it("会議録の当局説明は会議録由来と明示する", () => {
+    const prompt = buildExplanationPrompt({ bill: BILL, difficulty: "normal" });
+    expect(prompt).toContain("沼津市議会の会議録から抜き出したもの");
+    expect(prompt).not.toContain("議案本文のPDF");
+  });
+
+  it("議案本文は、崩れた表や改正前の内容を推測で補わせない", () => {
+    const prompt = buildExplanationPrompt({
+      bill: {
+        ...BILL,
+        material: { kind: "bill_document", text: "「提案理由」…" },
+      },
+      difficulty: "normal",
+    });
+    expect(prompt).toContain("議案本文のPDFから抜き出したテキスト");
+    expect(prompt).toContain("崩れた表から金額を読み取れない場合は");
+    expect(prompt).toContain("4,804 → 480万4千円");
+    expect(prompt).toContain(
+      "材料に書かれていない金額を自分で計算して書かないでください"
+    );
+    expect(prompt).toContain(
+      "改正前の内容や変更の影響を、推測で補わないでください"
+    );
+    expect(prompt).not.toContain("会議録から抜き出したもの");
+  });
+});
+
 describe("buildExplanationPrompt: 誤情報を防ぐ制約", () => {
   const prompt = buildExplanationPrompt({ bill: BILL, difficulty: "normal" });
 
@@ -80,6 +111,10 @@ describe("buildExplanationPrompt: 誤情報を防ぐ制約", () => {
 
   it("議員個人や会派の名前を出させない", () => {
     expect(prompt).toContain("議員個人や会派の名前を出さないでください");
+  });
+
+  it("議案書に載る団体代表者などの個人名を書かせない", () => {
+    expect(prompt).toContain("個人の氏名を書かないでください");
   });
 });
 
@@ -108,7 +143,7 @@ describe("buildExplanationPrompt: 長い議案説明", () => {
   it("上限を超える説明は切り詰める", () => {
     const long = "あ".repeat(MAX_EXPLANATION_CHARS + 5000);
     const prompt = buildExplanationPrompt({
-      bill: { ...BILL, explanationSource: long },
+      bill: { ...BILL, material: { kind: "minutes", text: long } },
       difficulty: "hard",
     });
     const body = prompt.split("<explanation>")[1].split("</explanation>")[0];
