@@ -2,6 +2,10 @@ import {
   type DifficultyLevel,
   MAX_EXPLANATION_CHARS,
 } from "../shared/constants";
+import type {
+  ExplanationMaterial,
+  ExplanationMaterialKind,
+} from "./choose-explanation-material";
 
 /** プロンプトに渡す議案の材料 */
 export type BillExplanationInput = {
@@ -17,8 +21,8 @@ export type BillExplanationInput = {
   committee: string | null;
   /** 本会議の議決結果の日本語ラベル（例: 可決）。未議決は null */
   decisionLabel: string | null;
-  /** 会議録から切り出した当局の議案説明 */
-  explanationSource: string;
+  /** 解説の材料（会議録の当局説明、または議案本文PDFのテキスト） */
+  material: ExplanationMaterial;
   /** 会期名（例: 令和8年第13回（6月）定例会） */
   sessionName: string | null;
 };
@@ -36,10 +40,29 @@ const DIFFICULTY_GUIDANCE: Record<DifficultyLevel, string> = {
 - 本文は1000〜1600文字程度を目安にしてください`,
 };
 
+const MATERIAL_HEADING: Record<ExplanationMaterialKind, string> = {
+  minutes: `## 議案説明（沼津市議会の会議録から抜き出したもの）
+
+これがあなたに与えられた唯一の材料です。`,
+  bill_document: `## 議案書（市が市議会に提出した議案本文のPDFから抜き出したテキスト）
+
+これがあなたに与えられた唯一の材料です。次の点に注意してください。
+
+- PDFから抜き出したため、表や条文の体裁が崩れていることがあります。
+  崩れた表から金額を読み取れない場合は、その金額を書かないでください
+- 予算の表の金額は、多くが「（単位 千円）」です。万円・億円で書くときは、千円単位の
+  数字の最後の1桁が「千円」、残りが「万円」になることに注意して正確に換算してください
+  （例: 4,804 → 480万4千円、2,785,698 → 27億8,569万8千円）。「△」は減額を表します
+- 差額や合計など、材料に書かれていない金額を自分で計算して書かないでください
+- 「提案理由」があれば、議案の目的はそこから読み取ってください
+- 条例の改正文は「〜を〜に改める」という形で、改正前の内容が書かれていないことがあります。
+  改正前の内容や変更の影響を、推測で補わないでください`,
+};
+
 /**
  * 議案解説を書かせるプロンプトを組み立てる。
  *
- * 材料は市が公開している議案説明（会議録の当局説明）のみで、
+ * 材料は市が公開している議案説明（会議録の当局説明、それが出るまでは議案本文）のみで、
  * モデルの一般知識で内容を補わせない。市議会の議案は市民生活に直結するため、
  * 事実でない説明を出すと市政への誤解に直結する。
  */
@@ -61,7 +84,7 @@ export function buildExplanationPrompt(params: {
     .filter(Boolean)
     .join("\n");
 
-  const source = bill.explanationSource.slice(0, MAX_EXPLANATION_CHARS);
+  const source = bill.material.text.slice(0, MAX_EXPLANATION_CHARS);
 
   return `あなたは、沼津市議会の議案を市民に分かりやすく伝える解説者です。
 
@@ -77,6 +100,8 @@ ${DIFFICULTY_GUIDANCE[difficulty]}
 - 材料が乏しく内容を説明しきれない場合は、分かる範囲だけを簡潔に書いてください。
   分量を満たすために内容を膨らませてはいけません
 - 議員個人や会派の名前を出さないでください
+- 団体の代表者や契約の相手方の担当者など、個人の氏名を書かないでください。
+  団体名・法人名は書いて構いません
 
 ## 書く内容
 
@@ -91,9 +116,7 @@ ${DIFFICULTY_GUIDANCE[difficulty]}
 
 ${facts}
 
-## 議案説明（沼津市議会の会議録から抜き出したもの）
-
-これがあなたに与えられた唯一の材料です。
+${MATERIAL_HEADING[bill.material.kind]}
 
 <explanation>
 ${source}

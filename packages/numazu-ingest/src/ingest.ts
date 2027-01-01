@@ -9,6 +9,7 @@ import {
   ingestAmivoiceArchive,
   ingestAmivoiceMinutes,
 } from "./services/ingest-amivoice";
+import { ingestBillDocumentTexts } from "./services/ingest-bill-document-texts";
 import {
   assertNoBillFailuresForEraYear,
   ingestBillsForSession,
@@ -114,10 +115,7 @@ async function dispatch(
       return ingestMembers({ client: discussVisionClient });
 
     case "current-bills":
-      return ingestCurrentSessionBills({
-        force: options.force,
-        client: siteClient,
-      });
+      return ingestCurrentBillsWithDocumentTexts(options, siteClient);
 
     case "session-progress":
       return ingestSessionProgress({
@@ -186,15 +184,13 @@ async function dispatch(
         force: options.force,
         client: siteClient,
       });
-      const currentBills = await ingestCurrentSessionBills({
-        force: options.force,
-        client: siteClient,
-      });
+      const { currentBills, billDocumentTexts } =
+        await ingestCurrentBillsWithDocumentTexts(options, siteClient);
       const sessionProgress = await ingestSessionProgress({
         force: options.force,
         client: siteClient,
       });
-      return { sessions, currentBills, sessionProgress };
+      return { sessions, currentBills, billDocumentTexts, sessionProgress };
     }
 
     case "daily": {
@@ -216,10 +212,8 @@ async function dispatch(
         client: siteClient,
       });
       const members = await ingestMembers({ client: discussVisionClient });
-      const currentBills = await ingestCurrentSessionBills({
-        force: options.force,
-        client: siteClient,
-      });
+      const { currentBills, billDocumentTexts } =
+        await ingestCurrentBillsWithDocumentTexts(options, siteClient);
       const sessionProgress = await ingestSessionProgress({
         force: options.force,
         client: siteClient,
@@ -236,6 +230,7 @@ async function dispatch(
         sessions,
         members,
         currentBills,
+        billDocumentTexts,
         sessionProgress,
         bills,
         minutes,
@@ -243,6 +238,30 @@ async function dispatch(
       };
     }
   }
+}
+
+/**
+ * 開会中の提出議案を取り込み、続けて議案本文PDFのテキストを保存する。
+ *
+ * 本文テキストは会議録が出るまでの解説の材料になる。提出議案のページに
+ * 変化が無くても、未取得の本文があれば取りに行く。
+ */
+async function ingestCurrentBillsWithDocumentTexts(
+  options: IngestOptions,
+  siteClient: NumazuSiteClient
+) {
+  const currentBills = await ingestCurrentSessionBills({
+    force: options.force,
+    client: siteClient,
+  });
+  const billDocumentTexts = currentBills.sessionSlug
+    ? await ingestBillDocumentTexts({
+        sessionSlug: currentBills.sessionSlug,
+        force: options.force,
+        client: siteClient,
+      })
+    : null;
+  return { currentBills, billDocumentTexts };
 }
 
 /** 会議録を取り込む。会期の特定は会議の名称から行う（ingest-minutes 側）。 */
