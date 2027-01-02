@@ -17,6 +17,9 @@ const PAGE_MARKER =
  */
 const SPACED_DIGITS_YEN = /(?<=「 ?)[\d０-９](?: [\d０-９])+(?=円)/g;
 
+/** 桁区切りのカンマの前に空白が入った数字（例: 「 7 ,700円」） */
+const SPACE_BEFORE_COMMA = /(?<=[\d０-９]) (?=[,，][\d０-９]{3}(?![\d０-９]))/g;
+
 /** 議案の末尾に置かれる「提案理由」の見出し */
 const REASON_HEADING = "「提案理由」";
 
@@ -25,8 +28,8 @@ const REASON_HEADING = "「提案理由」";
  *
  * layout 出力は表の列を揃えるために空白を大量に含み、そのままでは
  * モデルに渡せる文字数の大半を空白が占める。列の区切りが分かる程度に
- * 空白を残して詰め、ページ番号行と連続する空行を除く。1桁ずつ空いた金額は、
- * 別々の数字と読まれないようにつなげる。
+ * 空白を残して詰め、ページ番号行と連続する空行を除く。途中に空白の入った
+ * 金額は、別々の数字と読まれないようにつなげる。
  */
 export function compactBillDocumentText(text: string): string {
   const lines: string[] = [];
@@ -34,6 +37,7 @@ export function compactBillDocumentText(text: string): string {
     const line = rawLine
       .trim()
       .replace(/[ 　]{2,}/g, "  ")
+      .replace(SPACE_BEFORE_COMMA, "")
       .replace(SPACED_DIGITS_YEN, (digits) => digits.replaceAll(" ", ""));
     if (PAGE_MARKER.test(line)) continue;
     if (line === "" && (lines.length === 0 || lines.at(-1) === "")) continue;
