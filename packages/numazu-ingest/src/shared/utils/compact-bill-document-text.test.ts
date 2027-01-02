@@ -20,6 +20,13 @@ describe("compactBillDocumentText", () => {
     ).toBe("項中「 ６９０円」を「 770円」に、「 690円」を");
   });
 
+  it("桁区切りのカンマの前に入った空白を詰める", () => {
+    expect(
+      compactBillDocumentText("「 3,800円」を「 7 ,700\n円」に、1 ,234 ,567")
+    ).toBe("「 3,800円」を「 7,700\n円」に、1,234,567");
+    expect(compactBillDocumentText("1 , 2 ,34")).toBe("1 , 2 ,34");
+  });
+
   it("表で隣り合う別の数字はつなげない", () => {
     for (const text of ["1 5円", "1  5円", "「1,200 5 0円", "「1 2 3 人"]) {
       expect(compactBillDocumentText(text)).toBe(text);
