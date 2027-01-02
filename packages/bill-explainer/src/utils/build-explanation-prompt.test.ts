@@ -149,4 +149,14 @@ describe("buildExplanationPrompt: 長い議案説明", () => {
     const body = prompt.split("<explanation>")[1].split("</explanation>")[0];
     expect(body.trim().length).toBe(MAX_EXPLANATION_CHARS);
   });
+
+  it("議案本文は、末尾の提案理由が落ちないよう切らずに渡す", () => {
+    const reason = "「提案理由」給与を改定する。";
+    const text = "あ".repeat(MAX_EXPLANATION_CHARS * 4) + reason;
+    const prompt = buildExplanationPrompt({
+      bill: { ...BILL, material: { kind: "bill_document", text } },
+      difficulty: "hard",
+    });
+    expect(prompt).toContain(reason);
+  });
 });

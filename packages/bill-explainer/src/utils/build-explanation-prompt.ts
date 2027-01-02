@@ -56,7 +56,11 @@ const MATERIAL_HEADING: Record<ExplanationMaterialKind, string> = {
 - 差額や合計など、材料に書かれていない金額を自分で計算して書かないでください
 - 「提案理由」があれば、議案の目的はそこから読み取ってください
 - 条例の改正文は「〜を〜に改める」という形で、改正前の内容が書かれていないことがあります。
-  改正前の内容や変更の影響を、推測で補わないでください`,
+  改正前の内容や変更の影響を、推測で補わないでください
+- 複数の条からなる改正は、後半の条も含めて主な変更を取り上げてください。新設される制度や
+  手当は省かないでください
+- 「（中略」とある箇所は、長いために省いた部分です。そこに何が書かれているかを推測せず、
+  「議案書に記載がない」とも書かないでください`,
 };
 
 /**
@@ -84,7 +88,11 @@ export function buildExplanationPrompt(params: {
     .filter(Boolean)
     .join("\n");
 
-  const source = bill.material.text.slice(0, MAX_EXPLANATION_CHARS);
+  // 議案本文は取り込み時に上限内へ収めてある。ここで切ると末尾の提案理由が落ちる
+  const source =
+    bill.material.kind === "bill_document"
+      ? bill.material.text
+      : bill.material.text.slice(0, MAX_EXPLANATION_CHARS);
 
   return `あなたは、沼津市議会の議案を市民に分かりやすく伝える解説者です。
 
