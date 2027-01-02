@@ -58,6 +58,7 @@ export type Database = {
           content: string
           created_at: string
           difficulty_level: Database["public"]["Enums"]["difficulty_level_enum"]
+          generated_from: string | null
           id: string
           summary: string
           title: string
@@ -68,6 +69,7 @@ export type Database = {
           content: string
           created_at?: string
           difficulty_level: Database["public"]["Enums"]["difficulty_level_enum"]
+          generated_from?: string | null
           id?: string
           summary: string
           title: string
@@ -78,6 +80,7 @@ export type Database = {
           content?: string
           created_at?: string
           difficulty_level?: Database["public"]["Enums"]["difficulty_level_enum"]
+          generated_from?: string | null
           id?: string
           summary?: string
           title?: string
@@ -143,6 +146,38 @@ export type Database = {
             columns: ["council_member_id"]
             isOneToOne: false
             referencedRelation: "council_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_document_texts: {
+        Row: {
+          bill_id: string
+          content_hash: string
+          fetched_at: string
+          source_url: string
+          text: string
+        }
+        Insert: {
+          bill_id: string
+          content_hash: string
+          fetched_at?: string
+          source_url: string
+          text: string
+        }
+        Update: {
+          bill_id?: string
+          content_hash?: string
+          fetched_at?: string
+          source_url?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_document_texts_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: true
+            referencedRelation: "bills"
             referencedColumns: ["id"]
           },
         ]
@@ -1528,6 +1563,7 @@ export type Database = {
       }
       fiscal_amount_sets: {
         Row: {
+          amount_set_key: string
           created_at: string
           decision_stage: Database["public"]["Enums"]["fiscal_decision_stage_enum"]
           event_kind: Database["public"]["Enums"]["fiscal_event_kind_enum"]
@@ -1535,6 +1571,7 @@ export type Database = {
           id: string
         }
         Insert: {
+          amount_set_key?: string
           created_at?: string
           decision_stage: Database["public"]["Enums"]["fiscal_decision_stage_enum"]
           event_kind: Database["public"]["Enums"]["fiscal_event_kind_enum"]
@@ -1542,6 +1579,7 @@ export type Database = {
           id?: string
         }
         Update: {
+          amount_set_key?: string
           created_at?: string
           decision_stage?: Database["public"]["Enums"]["fiscal_decision_stage_enum"]
           event_kind?: Database["public"]["Enums"]["fiscal_event_kind_enum"]
